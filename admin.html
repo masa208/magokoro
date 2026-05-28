@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>まごころ便 管理画面</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --green: #2d6a4f; --green-mid: #52b788; --green-light: #d8f3dc;
+  --accent: #e9c46a; --bg: #f5f3ee; --card: #fff;
+  --text: #2c2c2c; --soft: #666; --border: #e0ddd6;
+  --danger: #d62828; --warn: #c17c00;
+}
+body { font-family: 'Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif; background: var(--bg); color: var(--text); font-size: 15px; }
+
+/* ── Login ── */
+.login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.login-card { background: var(--card); padding: 32px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); width: 100%; max-width: 380px; }
+.login-card h1 { font-size: 22px; color: var(--green); margin-bottom: 8px; }
+.login-card p { font-size: 13px; color: var(--soft); margin-bottom: 24px; }
+
+/* ── Header ── */
+header { background: var(--green); color: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
+.hd-title { font-size: 18px; font-weight: bold; }
+.btn-logout { background: rgba(255,255,255,0.2); color: #fff; border: 1px solid rgba(255,255,255,0.4); padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+
+/* ── Layout ── */
+.admin-wrap { max-width: 900px; margin: 0 auto; padding: 16px; }
+
+/* ── Tabs ── */
+.tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 2px solid var(--green-light); padding-bottom: 0; flex-wrap: wrap; }
+.tab-btn { padding: 10px 20px; border: none; background: none; font-size: 15px; cursor: pointer; color: var(--soft); border-bottom: 3px solid transparent; margin-bottom: -2px; font-weight: bold; -webkit-tap-highlight-color: transparent; }
+.tab-btn.active { color: var(--green); border-bottom-color: var(--green); }
+
+/* ── Cards ── */
+.card { background: var(--card); border-radius: 12px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+.card h2 { font-size: 17px; color: var(--green); margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid var(--green-light); }
+.card h3 { font-size: 15px; font-weight: bold; margin-bottom: 12px; color: var(--text); }
+
+/* ── Form elements ── */
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 13px; font-weight: bold; color: var(--soft); margin-bottom: 5px; }
+.form-group input, .form-group select, .form-group textarea {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+  font-size: 15px; font-family: inherit; background: #fafaf8;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+  outline: none; border-color: var(--green); background: #fff;
+}
+.form-group textarea { min-height: 70px; resize: vertical; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media(max-width:500px){ .form-row { grid-template-columns: 1fr; } }
+
+/* ── Buttons ── */
+.btn { padding: 10px 18px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: bold; }
+.btn-green { background: var(--green); color: #fff; }
+.btn-green:hover { background: #245a42; }
+.btn-light { background: var(--green-light); color: var(--green); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-sm { padding: 6px 12px; font-size: 13px; border-radius: 6px; }
+.btn-outline { background: none; border: 1px solid var(--green); color: var(--green); }
+.btn-print { background: #3b82f6; color: #fff; }
+.btn-invoice { background: #7c3aed; color: #fff; }
+.btn-block { width: 100%; margin-top: 8px; padding: 12px; font-size: 16px; }
+
+/* ── Alert / Toast ── */
+.alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; }
+.alert-ok   { background: var(--green-light); color: var(--green); border: 1px solid var(--green-mid); }
+.alert-err  { background: #fdecea; color: var(--danger); border: 1px solid #f5c6c6; }
+.alert-warn { background: #fff8e8; color: var(--warn); border: 1px solid #ffd580; }
+.toast { position: fixed; bottom: 24px; right: 24px; background: var(--green); color: #fff; padding: 14px 20px; border-radius: 10px; font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.2); z-index: 200; display: none; }
+
+/* ── Settings: Areas ── */
+.area-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.area-row { display: flex; gap: 8px; align-items: center; background: #f8f8f5; padding: 10px; border-radius: 8px; }
+.area-row input { flex: 1; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; }
+
+/* ── Product list ── */
+.prod-list { max-height: 55vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 16px; }
+.prod-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.prod-item:last-child { border-bottom: none; }
+.prod-thumb { width: 52px; height: 52px; object-fit: cover; border-radius: 6px; background: #f0f0f0; flex-shrink: 0; }
+.prod-thumb-none { width: 52px; height: 52px; background: #e8e8e8; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #bbb; font-size: 20px; flex-shrink: 0; }
+.prod-info { flex: 1; min-width: 0; }
+.prod-info strong { font-size: 14px; display: block; }
+.prod-info small { font-size: 12px; color: var(--soft); }
+.prod-stock-num { font-size: 13px; font-weight: bold; color: var(--green); white-space: nowrap; }
+.prod-stock-num.low { color: var(--danger); }
+.prod-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+/* ── Product edit panel ── */
+.edit-panel { border: 2px solid var(--green-light); border-radius: 10px; padding: 16px; background: #fbfdf9; margin-bottom: 16px; }
+.edit-panel h3 { color: var(--green); margin-bottom: 14px; }
+.img-preview-wrap { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+.img-preview { width: 100px; height: 75px; object-fit: cover; border-radius: 6px; background: #eee; border: 1px solid var(--border); }
+.img-preview-none { width: 100px; height: 75px; background: #eee; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #bbb; font-size: 28px; border: 1px solid var(--border); }
+.upload-label { display: inline-block; padding: 8px 14px; background: var(--green-light); color: var(--green); border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: bold; }
+.upload-label input { display: none; }
+
+/* ── Order table ── */
+.order-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.order-table th { background: var(--green-light); color: var(--green); padding: 10px 8px; text-align: left; font-size: 13px; }
+.order-table td { padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.order-table tr:last-child td { border-bottom: none; }
+.status-badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+.status-未確認 { background: #fff8e8; color: var(--warn); }
+.status-確認済 { background: var(--green-light); color: var(--green); }
+.status-キャンセル { background: #fdecea; color: var(--danger); }
+.order-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.order-detail { font-size: 12px; color: var(--soft); margin-top: 4px; }
+.empty-msg { text-align: center; padding: 40px; color: var(--soft); }
+
+/* ── Print modal ── */
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 300; display: none; align-items: center; justify-content: center; padding: 16px; }
+.modal-bg.open { display: flex; }
+.modal-box { background: #fff; border-radius: 12px; width: 100%; max-width: 680px; max-height: 90vh; overflow-y: auto; padding: 0; }
+.modal-actions { display: flex; gap: 10px; padding: 16px; border-top: 1px solid var(--border); position: sticky; bottom: 0; background: #fff; }
+
+/* ── Print document ── */
+.print-doc { padding: 40px; font-family: 'Hiragino Mincho Pro', 'Yu Mincho', serif; color: #111; }
+.print-doc .doc-title { font-size: 28px; font-weight: bold; text-align: center; margin-bottom: 32px; border-bottom: 2px solid #111; padding-bottom: 12px; letter-spacing: 8px; }
+.print-doc .doc-meta { display: flex; justify-content: space-between; margin-bottom: 28px; flex-wrap: wrap; gap: 16px; }
+.print-doc .doc-to { font-size: 20px; font-weight: bold; }
+.print-doc .doc-to span { display: block; font-size: 14px; font-weight: normal; color: #555; margin-bottom: 4px; }
+.print-doc .doc-from { text-align: right; font-size: 14px; line-height: 1.8; }
+.print-doc .doc-from strong { font-size: 18px; display: block; margin-bottom: 4px; }
+.print-doc table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+.print-doc table th { background: #333; color: #fff; padding: 10px 12px; font-size: 14px; text-align: left; }
+.print-doc table td { padding: 10px 12px; border-bottom: 1px solid #ddd; font-size: 14px; }
+.print-doc table tr:last-child td { border-bottom: none; }
+.print-doc .doc-total { text-align: right; font-size: 20px; font-weight: bold; margin-top: 16px; border-top: 2px solid #111; padding-top: 12px; }
+.print-doc .doc-note { margin-top: 24px; font-size: 13px; color: #555; border-top: 1px solid #ddd; padding-top: 12px; }
+.print-doc .doc-seal { margin-top: 20px; text-align: right; font-size: 13px; color: #888; }
+
+/* ── Responsive table ── */
+@media(max-width:600px){
+  .order-table thead { display: none; }
+  .order-table tr { display: block; border-bottom: 2px solid var(--border); margin-bottom: 8px; }
+  .order-table td { display: block; padding: 6px 10px; font-size: 13px; }
+  .order-table td::before { content: attr(data-label); font-weight: bold; color: var(--soft); margin-right: 6px; font-size: 12px; }
+}
+
+@media print {
+  body > *:not(#printModal) { display: none !important; }
+  #printModal { display: flex !important; position: static; background: none; padding: 0; }
+  .modal-box { max-height: none; box-shadow: none; border-radius: 0; }
+  .modal-actions { display: none !important; }
+  .print-doc { padding: 20px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Login -->
+<div id="loginArea" class="login-wrap">
+  <div class="login-card">
+    <h1>🌾 まごころ便</h1>
+    <p>管理画面にログインしてください</p>
+    <div id="loginErr" class="alert alert-err" style="display:none"></div>
+    <div class="form-group">
+      <label>メールアドレス</label>
+      <input type="email" id="loginEmail" value="last_wwi@ymail.ne.jp">
+    </div>
+    <div class="form-group">
+      <label>パスワード</label>
+      <input type="password" id="loginPass" placeholder="パスワードを入力">
+    </div>
+    <button class="btn btn-green btn-block" onclick="doLogin()">ログイン</button>
+  </div>
+</div>
+
+<!-- Admin main -->
+<div id="adminArea" style="display:none">
+  <header>
+    <div class="hd-title">🌾 まごころ便 管理画面</div>
+    <button class="btn-logout" onclick="doLogout()">ログアウト</button>
+  </header>
+
+  <div class="admin-wrap">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('settings')">⚙️ 設定</button>
+      <button class="tab-btn" onclick="switchTab('products')">📦 商品管理</button>
+      <button class="tab-btn" onclick="switchTab('orders')">📋 注文管理</button>
+    </div>
+
+    <!-- ① Settings tab -->
+    <div id="tabSettings">
+      <div class="card">
+        <h2>今月の設定</h2>
+        <div id="settingsMsg"></div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>配達月</label>
+            <input type="month" id="sMonth" oninput="onMonthChange()">
+          </div>
+          <div class="form-group">
+            <label>表示テキスト（自動生成）</label>
+            <input type="text" id="sMonthLabel" placeholder="例：6月号" readonly style="background:#f0f0f0">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>締切日（自動生成）</label>
+            <input type="text" id="sDeadlineLabel" readonly style="background:#f0f0f0">
+          </div>
+          <div class="form-group">
+            <label>締切日（判定用 YYYY-MM-DD）</label>
+            <input type="date" id="sDeadlineDate">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>GAS エンドポイント URL（メール送信用）</label>
+          <input type="url" id="sGasUrl" placeholder="https://script.google.com/macros/s/...">
+        </div>
+        <div class="form-group">
+          <label>売り切れ専用画像 URL（空欄でデフォルト使用）</label>
+          <input type="url" id="sSoldoutUrl" placeholder="https://... または空欄でデフォルト">
+        </div>
+        <hr style="margin:20px 0;border-color:var(--border)">
+        <h3>配達エリア設定</h3>
+        <div class="area-list" id="areaList"></div>
+        <button class="btn btn-light btn-sm" onclick="addArea()">＋ エリアを追加</button>
+        <br><br>
+        <button class="btn btn-green btn-block" onclick="saveSettings()">設定を保存する</button>
+      </div>
+
+      <div class="card">
+        <h2>🚀 デモデータ初期化</h2>
+        <p style="font-size:14px;color:var(--soft);margin-bottom:12px">農産品20点のサンプル商品と初期設定をFirestoreに登録します。既存データは上書きされます。</p>
+        <div id="demoMsg"></div>
+        <button class="btn btn-outline btn-block" onclick="initDemoData()">デモデータを初期化する</button>
+      </div>
+    </div>
+
+    <!-- ② Products tab -->
+    <div id="tabProducts" style="display:none">
+      <div class="card">
+        <h2>商品一覧</h2>
+        <div id="prodListArea"><div class="empty-msg">読み込み中...</div></div>
+        <button class="btn btn-green btn-sm" onclick="openNewProduct()">＋ 新規商品を追加</button>
+      </div>
+
+      <div class="edit-panel" id="editPanel" style="display:none">
+        <h3 id="editTitle">商品を追加</h3>
+        <div id="editMsg"></div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>商品番号</label>
+            <input type="number" id="eNum" min="1">
+          </div>
+          <div class="form-group">
+            <label>カテゴリ</label>
+            <input type="text" id="eCat" placeholder="例：お米、野菜">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>商品名</label>
+          <input type="text" id="eName" placeholder="例：コシヒカリ 5kg">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>価格（税込）</label>
+            <input type="number" id="ePrice" min="0" placeholder="例：2500">
+          </div>
+          <div class="form-group">
+            <label>単位</label>
+            <input type="text" id="eUnit" placeholder="例：袋、個">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>在庫数</label>
+          <input type="number" id="eStock" min="0" placeholder="例：10">
+        </div>
+        <div class="form-group">
+          <label>説明文</label>
+          <textarea id="eDesc" placeholder="商品の説明を入力"></textarea>
+        </div>
+        <div class="form-group">
+          <label>商品画像</label>
+          <div class="img-preview-wrap">
+            <div id="imgPreviewWrap"><div class="img-preview-none">🖼️</div></div>
+            <div>
+              <label class="upload-label">
+                📷 画像をアップロード
+                <input type="file" id="eImgFile" accept="image/*" onchange="previewImg(this)">
+              </label>
+              <div style="margin-top:8px;font-size:12px;color:var(--soft)">または</div>
+              <input type="url" id="eImgUrl" placeholder="画像URL を貼り付け" style="margin-top:6px;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;width:220px" oninput="previewUrl(this.value)">
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-green" onclick="saveProduct()">保存する</button>
+          <button class="btn btn-outline" onclick="closeEditPanel()">キャンセル</button>
+          <button class="btn btn-danger" id="deleteBtn" onclick="deleteProduct()" style="display:none">削除する</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ③ Orders tab -->
+    <div id="tabOrders" style="display:none">
+      <div class="card">
+        <h2>注文一覧</h2>
+        <div class="form-row" style="margin-bottom:16px">
+          <div class="form-group" style="margin-bottom:0">
+            <label>対象月を選択</label>
+            <input type="month" id="orderMonth" oninput="loadOrders()">
+          </div>
+          <div class="form-group" style="margin-bottom:0;display:flex;align-items:flex-end">
+            <button class="btn btn-light btn-sm" onclick="loadOrders()">検索</button>
+          </div>
+        </div>
+        <div id="orderListArea"><div class="empty-msg">月を選択してください</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Print modal -->
+<div class="modal-bg" id="printModal">
+  <div class="modal-box">
+    <div class="print-doc" id="printDoc"></div>
+    <div class="modal-actions">
+      <button class="btn btn-green" onclick="window.print()">🖨️ 印刷・PDF保存</button>
+      <button class="btn btn-outline" onclick="closePrint()">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script>
+firebase.initializeApp({
+  apiKey: "AIzaSyCLawi5Tst4v9vW1g-lVUtypOvemoo9q2Q",
+  authDomain: "magokoro-bin.firebaseapp.com",
+  projectId: "magokoro-bin",
+  storageBucket: "magokoro-bin.firebasestorage.app",
+  messagingSenderId: "170015830182",
+  appId: "1:170015830182:web:5a1625e330caffe7d34467"
+});
+const db = firebase.firestore();
+const auth = firebase.auth();
+const storage = firebase.storage();
+
+let SETTINGS = {};
+let PRODUCTS = [];
+let currentEditId = null; // Firestore doc ID of product being edited
+
+/* ═══════════════════ AUTH ═══════════════════ */
+auth.onAuthStateChanged(user => {
+  document.getElementById('loginArea').style.display = user ? 'none' : 'flex';
+  document.getElementById('adminArea').style.display = user ? 'block' : 'none';
+  if (user) { loadSettings(); loadProducts(); }
+});
+
+function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass  = document.getElementById('loginPass').value;
+  document.getElementById('loginErr').style.display = 'none';
+  auth.signInWithEmailAndPassword(email, pass).catch(e => {
+    document.getElementById('loginErr').textContent = 'ログインに失敗しました：' + e.message;
+    document.getElementById('loginErr').style.display = 'block';
+  });
+}
+function doLogout() { auth.signOut(); }
+
+/* ═══════════════════ TABS ═══════════════════ */
+function switchTab(name) {
+  ['settings','products','orders'].forEach(t => {
+    document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1)).style.display = t === name ? 'block' : 'none';
+    document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+      const names = ['settings','products','orders'];
+      btn.classList.toggle('active', names[i] === name);
+    });
+  });
+}
+
+/* ═══════════════════ TOAST ═══════════════════ */
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.display = 'block';
+  setTimeout(() => { el.style.display = 'none'; }, 2800);
+}
+
+/* ═══════════════════ SETTINGS ═══════════════════ */
+async function loadSettings() {
+  try {
+    const snap = await db.collection('config').doc('settings').get();
+    if (snap.exists) {
+      SETTINGS = snap.data();
+      if (SETTINGS.monthYear) document.getElementById('sMonth').value = SETTINGS.monthYear;
+      if (SETTINGS.month) document.getElementById('sMonthLabel').value = SETTINGS.month;
+      if (SETTINGS.deadline) document.getElementById('sDeadlineLabel').value = SETTINGS.deadline;
+      if (SETTINGS.deadlineDate) document.getElementById('sDeadlineDate').value = SETTINGS.deadlineDate;
+      if (SETTINGS.gasEndpoint) document.getElementById('sGasUrl').value = SETTINGS.gasEndpoint;
+      if (SETTINGS.soldOutImageUrl) document.getElementById('sSoldoutUrl').value = SETTINGS.soldOutImageUrl;
+      renderAreaList(SETTINGS.areas || []);
+    }
+  } catch(e) { console.error(e); }
+}
+
+function onMonthChange() {
+  const val = document.getElementById('sMonth').value; // "2026-06"
+  if (!val) return;
+  const [year, month] = val.split('-').map(Number);
+  const label = `${month}月号`;
+  // Deadline = last day of previous month
+  const lastDay = new Date(year, month - 1, 0);
+  const dd = String(lastDay.getDate()).padStart(2,'0');
+  const mm = String(lastDay.getMonth() + 1).padStart(2,'0');
+  const dayNames = ['日','月','火','水','木','金','土'];
+  const dayName = dayNames[lastDay.getDay()];
+  const dlLabel = `${lastDay.getMonth()+1}月${lastDay.getDate()}日（${dayName}）`;
+  const dlDate = `${year}-${String(lastDay.getMonth()+1).padStart(2,'0')}-${dd}`;
+  document.getElementById('sMonthLabel').value = label;
+  document.getElementById('sDeadlineLabel').value = dlLabel;
+  document.getElementById('sDeadlineDate').value = dlDate;
+}
+
+function renderAreaList(areas) {
+  const el = document.getElementById('areaList');
+  el.innerHTML = '';
+  areas.forEach((a, i) => {
+    const row = document.createElement('div');
+    row.className = 'area-row';
+    row.innerHTML = `
+      <input type="text" placeholder="エリア名" value="${a.name || ''}" oninput="updateArea(${i},'name',this.value)">
+      <input type="text" placeholder="配達曜日（例：木・金・土）" value="${a.dates || ''}" oninput="updateArea(${i},'dates',this.value)">
+      <button class="btn btn-danger btn-sm" onclick="removeArea(${i})">削除</button>`;
+    el.appendChild(row);
+  });
+}
+
+function updateArea(i, key, val) {
+  if (!SETTINGS.areas) SETTINGS.areas = [];
+  if (!SETTINGS.areas[i]) SETTINGS.areas[i] = {};
+  SETTINGS.areas[i][key] = val;
+}
+
+function addArea() {
+  if (!SETTINGS.areas) SETTINGS.areas = [];
+  SETTINGS.areas.push({ name:'', dates:'' });
+  renderAreaList(SETTINGS.areas);
+}
+
+function removeArea(i) {
+  SETTINGS.areas.splice(i, 1);
+  renderAreaList(SETTINGS.areas);
+}
+
+async function saveSettings() {
+  const monthYear = document.getElementById('sMonth').value;
+  const month     = document.getElementById('sMonthLabel').value.trim();
+  const deadline  = document.getElementById('sDeadlineLabel').value.trim();
+  const deadlineDate = document.getElementById('sDeadlineDate').value;
+  const gasEndpoint  = document.getElementById('sGasUrl').value.trim();
+  const soldOutImageUrl = document.getElementById('sSoldoutUrl').value.trim();
+  const areas = SETTINGS.areas || [];
+
+  const msg = document.getElementById('settingsMsg');
+  try {
+    await db.collection('config').doc('settings').set({ monthYear, month, deadline, deadlineDate, gasEndpoint, soldOutImageUrl, areas });
+    msg.innerHTML = '<div class="alert alert-ok">✅ 設定を保存しました</div>';
+    setTimeout(() => { msg.innerHTML = ''; }, 3000);
+    toast('設定を保存しました');
+  } catch(e) {
+    msg.innerHTML = `<div class="alert alert-err">❌ 保存に失敗：${e.message}</div>`;
+  }
+}
+
+/* ═══════════════════ DEMO DATA ═══════════════════ */
+const DEMO_PRODUCTS = [
+  { num:1, category:'お米', name:'コシヒカリ 5kg', price:2500, unit:'袋', stock:10, desc:'新潟産コシヒカリ。もっちりとした食感と甘みが特徴です。', imageUrl:'https://placehold.co/400x300/c9a84c/white?text=コシヒカリ+5kg' },
+  { num:2, category:'お米', name:'コシヒカリ 10kg', price:4800, unit:'袋', stock:8, desc:'新潟産コシヒカリ。まとめ買いでお得な10kgサイズ。', imageUrl:'https://placehold.co/400x300/c9a84c/white?text=コシヒカリ+10kg' },
+  { num:3, category:'お米', name:'あきたこまち 5kg', price:2300, unit:'袋', stock:10, desc:'秋田産あきたこまち。さっぱりとした食感で毎日の食卓に。', imageUrl:'https://placehold.co/400x300/d4a843/white?text=あきたこまち' },
+  { num:4, category:'お米', name:'もち米 1kg', price:700, unit:'袋', stock:15, desc:'国産もち米。お正月のお餅やおこわに。', imageUrl:'https://placehold.co/400x300/e8d5a3/555?text=もち米' },
+  { num:5, category:'お米', name:'玄米（コシヒカリ）5kg', price:2200, unit:'袋', stock:8, desc:'健康志向の方に人気の玄米。栄養満点です。', imageUrl:'https://placehold.co/400x300/8b7355/white?text=玄米' },
+  { num:6, category:'野菜', name:'じゃがいも（メークイン）1kg', price:350, unit:'袋', stock:20, desc:'煮崩れしにくいメークイン。カレーやシチューに最適。', imageUrl:'https://placehold.co/400x300/d4a843/white?text=じゃがいも' },
+  { num:7, category:'野菜', name:'玉ねぎ 1kg', price:280, unit:'袋', stock:25, desc:'甘みのある玉ねぎ。様々な料理に使える万能野菜。', imageUrl:'https://placehold.co/400x300/c8a97a/white?text=玉ねぎ' },
+  { num:8, category:'野菜', name:'にんじん 1kg', price:300, unit:'袋', stock:20, desc:'甘くて栄養豊富なにんじん。彩りにも大活躍。', imageUrl:'https://placehold.co/400x300/e07b39/white?text=にんじん' },
+  { num:9, category:'野菜', name:'キャベツ 1個', price:250, unit:'個', stock:15, desc:'みずみずしくて甘いキャベツ。炒め物やサラダに。', imageUrl:'https://placehold.co/400x300/6aaa5f/white?text=キャベツ' },
+  { num:10, category:'野菜', name:'白菜 1/2個', price:200, unit:'個', stock:12, desc:'鍋料理に欠かせない白菜。冬の定番野菜です。', imageUrl:'https://placehold.co/400x300/c5d9a0/333?text=白菜' },
+  { num:11, category:'野菜', name:'ほうれん草 1束', price:180, unit:'束', stock:0, desc:'栄養豊富なほうれん草。炒め物やおひたしに。', imageUrl:'https://placehold.co/400x300/2d6a4f/white?text=ほうれん草' },
+  { num:12, category:'野菜', name:'トマト 500g', price:380, unit:'パック', stock:18, desc:'完熟トマト。そのままでも料理にも使える甘いトマト。', imageUrl:'https://placehold.co/400x300/c0392b/white?text=トマト' },
+  { num:13, category:'野菜', name:'きゅうり 3本', price:220, unit:'袋', stock:20, desc:'みずみずしいきゅうり。サラダや漬物に。', imageUrl:'https://placehold.co/400x300/4a7c59/white?text=きゅうり' },
+  { num:14, category:'野菜', name:'なす 3本', price:250, unit:'袋', stock:15, desc:'艶やかで新鮮ななす。炒め物や焼きなすに。', imageUrl:'https://placehold.co/400x300/5b2c6f/white?text=なす' },
+  { num:15, category:'野菜', name:'大根 1本', price:200, unit:'本', stock:12, desc:'みずみずしい大根。おでんや煮物、大根おろしに。', imageUrl:'https://placehold.co/400x300/eeeeee/555?text=大根' },
+  { num:16, category:'根菜・いも類', name:'さつまいも 1kg', price:400, unit:'袋', stock:15, desc:'甘くてほくほくのさつまいも。焼き芋や天ぷらに。', imageUrl:'https://placehold.co/400x300/c0392b/white?text=さつまいも' },
+  { num:17, category:'根菜・いも類', name:'里いも 500g', price:350, unit:'袋', stock:10, desc:'ねっとりとした食感の里いも。煮物やお正月料理に。', imageUrl:'https://placehold.co/400x300/795548/white?text=里いも' },
+  { num:18, category:'根菜・いも類', name:'ごぼう 1本', price:250, unit:'本', stock:8, desc:'風味豊かなごぼう。きんぴらや煮物に欠かせません。', imageUrl:'https://placehold.co/400x300/6d4c41/white?text=ごぼう' },
+  { num:19, category:'根菜・いも類', name:'かぼちゃ 1個', price:450, unit:'個', stock:6, desc:'甘くてほっくりのかぼちゃ。煮物やスープに。', imageUrl:'https://placehold.co/400x300/e67e22/white?text=かぼちゃ' },
+  { num:20, category:'根菜・いも類', name:'長いも 500g', price:500, unit:'袋', stock:0, desc:'とろろや千切りに。栄養豊富な長いもです。', imageUrl:'https://placehold.co/400x300/d4c5a9/555?text=長いも' },
+];
+
+async function initDemoData() {
+  if (!confirm('デモデータを初期化します。既存の商品データは削除されます。よろしいですか？')) return;
+  const msg = document.getElementById('demoMsg');
+  msg.innerHTML = '<div class="alert alert-warn">⏳ 初期化中...</div>';
+  try {
+    // Delete existing products
+    const existing = await db.collection('products').get();
+    const batch1 = db.batch();
+    existing.forEach(d => batch1.delete(d.ref));
+    await batch1.commit();
+
+    // Add demo products
+    const batch2 = db.batch();
+    DEMO_PRODUCTS.forEach(p => {
+      const ref = db.collection('products').doc();
+      batch2.set(ref, p);
+    });
+    await batch2.commit();
+
+    // Set demo settings (if not set)
+    const settingsSnap = await db.collection('config').doc('settings').get();
+    if (!settingsSnap.exists) {
+      await db.collection('config').doc('settings').set({
+        monthYear: '2026-06', month: '6月号',
+        deadline: '5月31日（日）', deadlineDate: '2026-05-31',
+        gasEndpoint: '', soldOutImageUrl: '',
+        areas: [
+          { name: 'エリアA', dates: '木・金' },
+          { name: 'エリアB', dates: '金・土' },
+        ]
+      });
+    }
+
+    msg.innerHTML = '<div class="alert alert-ok">✅ デモデータを初期化しました（商品20点）</div>';
+    await loadProducts();
+    await loadSettings();
+    toast('デモデータを初期化しました！');
+  } catch(e) {
+    msg.innerHTML = `<div class="alert alert-err">❌ 失敗：${e.message}</div>`;
+  }
+}
+
+/* ═══════════════════ PRODUCTS ═══════════════════ */
+async function loadProducts() {
+  const snap = await db.collection('products').get();
+  PRODUCTS = [];
+  snap.forEach(d => PRODUCTS.push({ id: d.id, ...d.data() }));
+  PRODUCTS.sort((a, b) => (a.num||0) - (b.num||0));
+  renderProductList();
+}
+
+function renderProductList() {
+  const el = document.getElementById('prodListArea');
+  if (!PRODUCTS.length) { el.innerHTML = '<div class="empty-msg">商品がありません</div>'; return; }
+  let html = '<div class="prod-list">';
+  PRODUCTS.forEach(p => {
+    const stock = p.stock !== undefined ? p.stock : '-';
+    const stockClass = (typeof stock === 'number' && stock <= 3 && stock > 0) ? ' low' : '';
+    const stockLabel = typeof stock === 'number' ? (stock <= 0 ? '売り切れ' : `残${stock}`) : '-';
+    const imgHtml = p.imageUrl
+      ? `<img class="prod-thumb" src="${p.imageUrl}" alt="${p.name}" onerror="this.style.display='none'">`
+      : `<div class="prod-thumb-none">📦</div>`;
+    html += `<div class="prod-item">
+      ${imgHtml}
+      <div class="prod-info">
+        <strong>${p.num}. ${p.name}</strong>
+        <small>${p.category} ／ ¥${(p.price||0).toLocaleString()} ／ ${p.unit}</small>
+      </div>
+      <div class="prod-stock-num${stockClass}">${stockLabel}</div>
+      <div class="prod-actions">
+        <button class="btn btn-light btn-sm" onclick="openEditProduct('${p.id}')">編集</button>
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+function openNewProduct() {
+  currentEditId = null;
+  document.getElementById('editTitle').textContent = '商品を追加';
+  document.getElementById('deleteBtn').style.display = 'none';
+  ['eNum','eName','eCat','ePrice','eUnit','eStock','eDesc','eImgUrl'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('imgPreviewWrap').innerHTML = '<div class="img-preview-none">🖼️</div>';
+  document.getElementById('editPanel').style.display = 'block';
+  document.getElementById('editMsg').innerHTML = '';
+  document.getElementById('editPanel').scrollIntoView({ behavior:'smooth' });
+}
+
+function openEditProduct(id) {
+  const p = PRODUCTS.find(x => x.id === id);
+  if (!p) return;
+  currentEditId = id;
+  document.getElementById('editTitle').textContent = '商品を編集';
+  document.getElementById('deleteBtn').style.display = 'inline-block';
+  document.getElementById('eNum').value   = p.num || '';
+  document.getElementById('eName').value  = p.name || '';
+  document.getElementById('eCat').value   = p.category || '';
+  document.getElementById('ePrice').value = p.price || '';
+  document.getElementById('eUnit').value  = p.unit || '';
+  document.getElementById('eStock').value = p.stock !== undefined ? p.stock : '';
+  document.getElementById('eDesc').value  = p.desc || '';
+  document.getElementById('eImgUrl').value= p.imageUrl || '';
+  document.getElementById('imgPreviewWrap').innerHTML = p.imageUrl
+    ? `<img class="img-preview" src="${p.imageUrl}" alt="">`
+    : '<div class="img-preview-none">🖼️</div>';
+  document.getElementById('editPanel').style.display = 'block';
+  document.getElementById('editMsg').innerHTML = '';
+  document.getElementById('editPanel').scrollIntoView({ behavior:'smooth' });
+}
+
+function closeEditPanel() {
+  document.getElementById('editPanel').style.display = 'none';
+  currentEditId = null;
+}
+
+function previewImg(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('imgPreviewWrap').innerHTML = `<img class="img-preview" src="${e.target.result}" alt="">`;
+    document.getElementById('eImgUrl').value = '';
+  };
+  reader.readAsDataURL(file);
+}
+
+function previewUrl(url) {
+  document.getElementById('imgPreviewWrap').innerHTML = url
+    ? `<img class="img-preview" src="${url}" alt="" onerror="this.parentNode.innerHTML='<div class=img-preview-none>❌</div>'">`
+    : '<div class="img-preview-none">🖼️</div>';
+}
+
+async function saveProduct() {
+  const num   = parseInt(document.getElementById('eNum').value);
+  const name  = document.getElementById('eName').value.trim();
+  const cat   = document.getElementById('eCat').value.trim();
+  const price = parseInt(document.getElementById('ePrice').value);
+  const unit  = document.getElementById('eUnit').value.trim();
+  const stock = parseInt(document.getElementById('eStock').value);
+  const desc  = document.getElementById('eDesc').value.trim();
+  let   imgUrl= document.getElementById('eImgUrl').value.trim();
+  const imgFile = document.getElementById('eImgFile').files[0];
+
+  const msg = document.getElementById('editMsg');
+  if (!num || !name || !cat || isNaN(price) || !unit) {
+    msg.innerHTML = '<div class="alert alert-err">番号・商品名・カテゴリ・価格・単位は必須です</div>';
+    return;
+  }
+
+  msg.innerHTML = '<div class="alert alert-warn">⏳ 保存中...</div>';
+
+  try {
+    // Upload image if file selected
+    if (imgFile) {
+      const storageRef = storage.ref(`products/${Date.now()}_${imgFile.name}`);
+      const snap = await storageRef.put(imgFile);
+      imgUrl = await snap.ref.getDownloadURL();
+    }
+
+    const data = { num, name, category: cat, price, unit, stock: isNaN(stock) ? 0 : stock, desc, imageUrl: imgUrl };
+
+    if (currentEditId) {
+      await db.collection('products').doc(currentEditId).update(data);
+    } else {
+      await db.collection('products').doc().set(data);
+    }
+
+    msg.innerHTML = '<div class="alert alert-ok">✅ 保存しました</div>';
+    await loadProducts();
+    toast('商品を保存しました');
+    setTimeout(closeEditPanel, 1200);
+  } catch(e) {
+    msg.innerHTML = `<div class="alert alert-err">❌ 保存失敗：${e.message}</div>`;
+  }
+}
+
+async function deleteProduct() {
+  if (!currentEditId) return;
+  const p = PRODUCTS.find(x => x.id === currentEditId);
+  if (!confirm(`「${p ? p.name : '商品'}」を削除してよろしいですか？`)) return;
+  try {
+    await db.collection('products').doc(currentEditId).delete();
+    toast('商品を削除しました');
+    closeEditPanel();
+    await loadProducts();
+  } catch(e) { alert('削除失敗：' + e.message); }
+}
+
+/* ═══════════════════ ORDERS ═══════════════════ */
+async function loadOrders() {
+  const monthVal = document.getElementById('orderMonth').value;
+  if (!monthVal) return;
+  const monthKey = monthVal.replace('-','');
+  const el = document.getElementById('orderListArea');
+  el.innerHTML = '<div class="empty-msg">読み込み中...</div>';
+  try {
+    const snap = await db.collection('orders').where('monthKey','==',monthKey).get();
+    const orders = [];
+    snap.forEach(d => orders.push({ id: d.id, ...d.data() }));
+    orders.sort((a,b) => {
+      const ta = a.submittedAt ? a.submittedAt.toMillis() : 0;
+      const tb = b.submittedAt ? b.submittedAt.toMillis() : 0;
+      return tb - ta;
+    });
+
+    if (!orders.length) { el.innerHTML = '<div class="empty-msg">この月の注文はありません</div>'; return; }
+
+    let html = `<div style="margin-bottom:10px;font-size:14px;color:var(--soft)">計 ${orders.length} 件　合計：¥${orders.filter(o=>o.status!=='キャンセル').reduce((s,o)=>s+(o.total||0),0).toLocaleString()}</div>`;
+    html += `<div style="overflow-x:auto"><table class="order-table">
+      <thead><tr><th>氏名</th><th>電話</th><th>エリア</th><th>合計</th><th>ステータス</th><th>操作</th></tr></thead><tbody>`;
+    orders.forEach(o => {
+      const statusClass = `status-${o.status || '未確認'}`;
+      const itemSummary = (o.items || []).map(i => `${i.name}×${i.qty}`).join('、');
+      html += `<tr>
+        <td data-label="氏名">${o.name}<div class="order-detail">${o.address}</div></td>
+        <td data-label="電話">${o.phone}</td>
+        <td data-label="エリア">${o.area}<div class="order-detail">${o.delivery}</div></td>
+        <td data-label="合計">¥${(o.total||0).toLocaleString()}<div class="order-detail" style="max-width:140px;white-space:normal">${itemSummary}</div></td>
+        <td data-label="ステータス"><span class="status-badge ${statusClass}">${o.status||'未確認'}</span></td>
+        <td data-label="操作">
+          <div class="order-actions">
+            ${o.status !== '確認済' && o.status !== 'キャンセル'
+              ? `<button class="btn btn-green btn-sm" onclick="confirmOrder('${o.id}')">確認済</button>` : ''}
+            <button class="btn btn-print btn-sm" onclick="printDoc('${o.id}','納品書')">納品書</button>
+            <button class="btn btn-invoice btn-sm" onclick="printDoc('${o.id}','請求書')">請求書</button>
+          </div>
+        </td>
+      </tr>`;
+    });
+    html += '</tbody></table></div>';
+    el.innerHTML = html;
+  } catch(e) { el.innerHTML = `<div class="empty-msg">エラー：${e.message}</div>`; }
+}
+
+async function confirmOrder(id) {
+  try {
+    await db.collection('orders').doc(id).update({ status: '確認済' });
+    toast('確認済に変更しました');
+    loadOrders();
+  } catch(e) { alert('更新失敗：' + e.message); }
+}
+
+/* ═══════════════════ PRINT ═══════════════════ */
+async function printDoc(orderId, type) {
+  try {
+    const snap = await db.collection('orders').doc(orderId).get();
+    if (!snap.exists) { alert('注文が見つかりません'); return; }
+    const o = snap.data();
+    const today = new Date();
+    const dateStr = `${today.getFullYear()}年${today.getMonth()+1}月${today.getDate()}日`;
+    const isInvoice = type === '請求書';
+
+    const rows = (o.items || []).map(i =>
+      `<tr><td>${i.name}</td><td style="text-align:center">${i.qty} ${i.unit||''}</td><td style="text-align:right">¥${(i.price||0).toLocaleString()}</td><td style="text-align:right">¥${((i.price||0)*(i.qty||0)).toLocaleString()}</td></tr>`
+    ).join('');
+
+    const noteHtml = o.note ? `<div class="doc-note"><strong>備考：</strong>${o.note}</div>` : '';
+    const invoiceExtra = isInvoice ? `<div class="doc-note"><strong>お振込先：</strong>〇〇銀行 〇〇支店 普通 1234567 ナカジマヤフルハタベイコク（ナ）<br>お支払い期限：${dateStr}より1ヶ月以内</div>` : '';
+
+    const html = `
+      <div class="doc-title">${isInvoice ? 'ご請求書' : '納　品　書'}</div>
+      <div class="doc-meta">
+        <div class="doc-to">
+          <span>発行日：${dateStr}</span>
+          ${o.name} 様
+          <div style="font-size:14px;font-weight:normal;color:#555;margin-top:4px">${o.address}</div>
+        </div>
+        <div class="doc-from">
+          <strong>中島屋降籏米穀</strong>
+          まごころ便 ${o.month || ''}<br>
+          〒xxx-xxxx 長野県〇〇市〇〇<br>
+          TEL: 00-0000-0000
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>品名</th><th style="text-align:center">数量</th><th style="text-align:right">単価</th><th style="text-align:right">金額</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div class="doc-total">合計金額：¥${(o.total||0).toLocaleString()}（税込）</div>
+      ${noteHtml}
+      ${invoiceExtra}
+      <div class="doc-seal">配達エリア：${o.area}　配達日：${o.delivery}</div>
+    `;
+
+    document.getElementById('printDoc').innerHTML = html;
+    document.getElementById('printModal').classList.add('open');
+  } catch(e) { alert('印刷データの取得に失敗しました：' + e.message); }
+}
+
+function closePrint() {
+  document.getElementById('printModal').classList.remove('open');
+}
+</script>
+</body>
+</html>

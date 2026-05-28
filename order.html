@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>まごころ便 注文確認・変更</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --green: #2d6a4f; --green-mid: #52b788; --green-light: #d8f3dc;
+  --accent: #e9c46a; --bg: #f5f3ee; --card: #fff;
+  --text: #2c2c2c; --soft: #666; --border: #e0ddd6;
+  --danger: #d62828; --warn: #c17c00;
+}
+body { font-family: 'Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif; background: var(--bg); color: var(--text); font-size: 15px; }
+header { background: var(--green); color: #fff; padding: 14px 16px; text-align: center; }
+header h1 { font-size: 18px; }
+.container { max-width: 640px; margin: 0 auto; padding: 16px; }
+.card { background: var(--card); border-radius: 12px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+.card h2 { font-size: 17px; color: var(--green); margin-bottom: 14px; padding-bottom: 8px; border-bottom: 2px solid var(--green-light); }
+.info-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.info-label { font-size: 12px; font-weight: bold; color: var(--soft); min-width: 80px; padding-top: 2px; }
+.info-val { font-size: 15px; flex: 1; }
+.badge { display: inline-block; padding: 3px 12px; border-radius: 20px; font-size: 13px; font-weight: bold; }
+.badge-未確認 { background: #fff8e8; color: var(--warn); }
+.badge-確認済 { background: var(--green-light); color: var(--green); }
+.badge-キャンセル { background: #fdecea; color: var(--danger); }
+
+/* Item rows */
+.item-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.item-row:last-child { border-bottom: none; }
+.item-name { flex: 1; font-size: 14px; font-weight: bold; }
+.item-price { font-size: 13px; color: var(--soft); }
+.item-subtotal { font-size: 14px; font-weight: bold; color: var(--green); min-width: 70px; text-align: right; }
+.qty-ctrl { display: flex; align-items: center; gap: 6px; }
+.qty-btn { width: 32px; height: 32px; border: none; border-radius: 50%; background: var(--green); color: #fff; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.qty-btn:disabled { background: #ccc; cursor: not-allowed; }
+.qty-num { min-width: 24px; text-align: center; font-size: 16px; font-weight: bold; }
+.total-row { display: flex; justify-content: space-between; font-size: 18px; font-weight: bold; color: var(--green); margin-top: 14px; padding-top: 12px; border-top: 2px solid var(--green-light); }
+
+/* Alert */
+.alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 14px; }
+.alert-ok   { background: var(--green-light); color: var(--green); border: 1px solid var(--green-mid); }
+.alert-err  { background: #fdecea; color: var(--danger); border: 1px solid #f5c6c6; }
+.alert-info { background: #e8f4fd; color: #0055aa; border: 1px solid #b3d4f0; }
+.alert-warn { background: #fff8e8; color: var(--warn); border: 1px solid #ffd580; }
+
+/* Buttons */
+.btn { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: bold; }
+.btn-green { background: var(--green); color: #fff; width: 100%; margin-top: 8px; padding: 14px; font-size: 16px; }
+.btn-danger { background: var(--danger); color: #fff; width: 100%; margin-top: 8px; padding: 12px; font-size: 15px; }
+.btn:disabled { background: #ccc; cursor: not-allowed; }
+
+.loading-msg { text-align: center; padding: 60px 20px; color: var(--soft); font-size: 16px; }
+.readonly-note { font-size: 13px; color: var(--soft); background: #f5f5f5; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
+
+/* Cancel done */
+.cancel-done { text-align: center; padding: 40px 20px; }
+.cancel-done h2 { font-size: 22px; color: var(--danger); margin-bottom: 12px; }
+.cancel-done p { color: var(--soft); margin-bottom: 20px; }
+.home-link { display: inline-block; padding: 12px 28px; background: var(--green); color: #fff; border-radius: 10px; text-decoration: none; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<header><h1>🌾 まごころ便 注文確認・変更</h1></header>
+
+<div class="container">
+  <div id="areaLoading"><div class="loading-msg">📦 読み込み中...</div></div>
+  <div id="areaMain" style="display:none"></div>
+  <div id="areaCancelDone" style="display:none">
+    <div class="cancel-done">
+      <h2>✅ キャンセルしました</h2>
+      <p>ご注文をキャンセルしました。<br>またのご利用をお待ちしております。</p>
+      <a href="index.html" class="home-link">トップへ戻る</a>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({
+  apiKey: "AIzaSyCLawi5Tst4v9vW1g-lVUtypOvemoo9q2Q",
+  authDomain: "magokoro-bin.firebaseapp.com",
+  projectId: "magokoro-bin",
+  storageBucket: "magokoro-bin.firebasestorage.app",
+  messagingSenderId: "170015830182",
+  appId: "1:170015830182:web:5a1625e330caffe7d34467"
+});
+const db = firebase.firestore();
+
+const params = new URLSearchParams(location.search);
+const ORDER_ID = params.get('id');
+let ORDER = null;
+let EDIT_ITEMS = []; // mutable copy of items
+let IS_EDITABLE = false;
+
+async function init() {
+  if (!ORDER_ID) {
+    document.getElementById('areaLoading').innerHTML = '<div class="loading-msg">⚠️ 注文IDが指定されていません</div>';
+    return;
+  }
+  try {
+    const snap = await db.collection('orders').doc(ORDER_ID).get();
+    if (!snap.exists) {
+      document.getElementById('areaLoading').innerHTML = '<div class="loading-msg">⚠️ 注文が見つかりません</div>';
+      return;
+    }
+    ORDER = snap.data();
+    EDIT_ITEMS = ORDER.items.map(i => ({ ...i }));
+
+    // Determine if editable
+    const today = new Date(); today.setHours(0,0,0,0);
+    if (ORDER.deadlineDate) {
+      const dl = new Date(ORDER.deadlineDate); dl.setHours(23,59,59,999);
+      IS_EDITABLE = today <= dl && ORDER.status !== 'キャンセル';
+    }
+
+    document.getElementById('areaLoading').style.display = 'none';
+    document.getElementById('areaMain').style.display = 'block';
+    render();
+  } catch(e) {
+    document.getElementById('areaLoading').innerHTML = `<div class="loading-msg">⚠️ 読み込み失敗：${e.message}</div>`;
+  }
+}
+
+function calcTotal() {
+  return EDIT_ITEMS.reduce((s, i) => s + (i.price || 0) * (i.qty || 0), 0);
+}
+
+function render() {
+  const statusClass = `badge-${ORDER.status || '未確認'}`;
+  let html = `
+    <div class="card">
+      <h2>📋 注文情報</h2>
+      <div class="info-row"><div class="info-label">注文月</div><div class="info-val">${ORDER.month || ''}</div></div>
+      <div class="info-row"><div class="info-label">ステータス</div><div class="info-val"><span class="badge ${statusClass}">${ORDER.status || '未確認'}</span></div></div>
+      <div class="info-row"><div class="info-label">お名前</div><div class="info-val">${ORDER.name}</div></div>
+      <div class="info-row"><div class="info-label">電話番号</div><div class="info-val">${ORDER.phone}</div></div>
+      <div class="info-row"><div class="info-label">住所</div><div class="info-val">${ORDER.address}</div></div>
+      <div class="info-row"><div class="info-label">エリア</div><div class="info-val">${ORDER.area}</div></div>
+      <div class="info-row"><div class="info-label">配達希望日</div><div class="info-val">${ORDER.delivery}</div></div>
+      ${ORDER.note ? `<div class="info-row"><div class="info-label">備考</div><div class="info-val">${ORDER.note}</div></div>` : ''}
+      <div class="info-row"><div class="info-label">締切日</div><div class="info-val">${ORDER.deadlineDate || ''}</div></div>
+    </div>
+
+    <div class="card">
+      <h2>🛒 注文内容</h2>
+      <div id="msgArea"></div>`;
+
+  if (!IS_EDITABLE) {
+    html += `<div class="readonly-note">
+      ${ORDER.status === 'キャンセル'
+        ? '❌ この注文はキャンセル済みです。'
+        : '⏰ 締切を過ぎているため変更できません。'}
+    </div>`;
+  }
+
+  EDIT_ITEMS.forEach((item, idx) => {
+    const subtotal = (item.price || 0) * (item.qty || 0);
+    html += `<div class="item-row">
+      <div class="item-name">${item.name}
+        <div class="item-price">¥${(item.price||0).toLocaleString()} / ${item.unit||''}</div>
+      </div>
+      ${IS_EDITABLE
+        ? `<div class="qty-ctrl">
+            <button class="qty-btn" onclick="changeQty(${idx},-1)" ${item.qty <= 1 ? 'disabled' : ''}>－</button>
+            <span class="qty-num">${item.qty}</span>
+            <button class="qty-btn" onclick="changeQty(${idx},1)">＋</button>
+          </div>`
+        : `<div class="qty-num">${item.qty}</div>`}
+      <div class="item-subtotal">¥${subtotal.toLocaleString()}</div>
+    </div>`;
+  });
+
+  html += `<div class="total-row"><span>合計</span><span>¥${calcTotal().toLocaleString()}</span></div>`;
+
+  if (IS_EDITABLE) {
+    html += `<button class="btn btn-green" id="saveBtn" onclick="saveChanges()">変更を保存する</button>
+             <button class="btn btn-danger" id="cancelBtn" onclick="cancelOrder()">注文をキャンセルする</button>`;
+  }
+
+  html += '</div>';
+  document.getElementById('areaMain').innerHTML = html;
+}
+
+function changeQty(idx, delta) {
+  const item = EDIT_ITEMS[idx];
+  const next = Math.max(1, (item.qty || 1) + delta);
+  item.qty = next;
+  render();
+}
+
+function showMsg(html) { document.getElementById('msgArea').innerHTML = html; }
+
+async function saveChanges() {
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true; btn.textContent = '保存中...';
+  showMsg('<div class="alert alert-warn">⏳ 保存中...</div>');
+  try {
+    const newTotal = calcTotal();
+    // Stock diff: compare new qty vs old qty and adjust stock
+    const oldItems = ORDER.items;
+    const diffs = {}; // productNum -> stockChange (+: return stock, -: consume more)
+    EDIT_ITEMS.forEach((ni, i) => {
+      const oi = oldItems[i];
+      if (oi && ni.num === oi.num) {
+        const diff = oi.qty - ni.qty; // positive = return stock
+        if (diff !== 0) diffs[ni.num] = diff;
+      }
+    });
+
+    await db.runTransaction(async tx => {
+      const refs = {}, snaps = {};
+      for (const [numStr, diff] of Object.entries(diffs)) {
+        const num = parseInt(numStr);
+        const prodSnap = await db.collection('products').where('num','==',num).get();
+        if (!prodSnap.empty) {
+          const docRef = prodSnap.docs[0].ref;
+          refs[num] = docRef;
+          snaps[num] = await tx.get(docRef);
+        }
+      }
+      // Check stock for items that increased
+      for (const [numStr, diff] of Object.entries(diffs)) {
+        const num = parseInt(numStr);
+        if (diff < 0) { // consuming more
+          const snap = snaps[num];
+          if (snap && snap.exists) {
+            const cur = snap.data().stock;
+            if (cur !== undefined && cur !== null && cur < Math.abs(diff))
+              throw new Error(`在庫が不足しています。`);
+          }
+        }
+      }
+      // Update order
+      tx.update(db.collection('orders').doc(ORDER_ID), { items: EDIT_ITEMS, total: newTotal });
+      // Adjust stock
+      for (const [numStr, diff] of Object.entries(diffs)) {
+        const num = parseInt(numStr);
+        const ref = refs[num], snap = snaps[num];
+        if (ref && snap && snap.exists) {
+          const cur = snap.data().stock;
+          if (cur !== undefined && cur !== null) tx.update(ref, { stock: cur + diff });
+        }
+      }
+    });
+
+    ORDER.items = EDIT_ITEMS.map(i => ({ ...i }));
+    ORDER.total = newTotal;
+    showMsg('<div class="alert alert-ok">✅ 変更を保存しました</div>');
+    btn.disabled = false; btn.textContent = '変更を保存する';
+  } catch(e) {
+    showMsg(`<div class="alert alert-err">❌ 保存失敗：${e.message}</div>`);
+    btn.disabled = false; btn.textContent = '変更を保存する';
+  }
+}
+
+async function cancelOrder() {
+  if (!confirm('この注文をキャンセルしますか？')) return;
+  const btn = document.getElementById('cancelBtn');
+  btn.disabled = true; btn.textContent = 'キャンセル中...';
+  showMsg('<div class="alert alert-warn">⏳ キャンセル中...</div>');
+  try {
+    // Return stock
+    await db.runTransaction(async tx => {
+      const refs = {}, snaps = {};
+      for (const item of ORDER.items) {
+        const prodSnap = await db.collection('products').where('num','==',item.num).get();
+        if (!prodSnap.empty) {
+          refs[item.num] = prodSnap.docs[0].ref;
+          snaps[item.num] = await tx.get(refs[item.num]);
+        }
+      }
+      tx.update(db.collection('orders').doc(ORDER_ID), { status: 'キャンセル' });
+      for (const item of ORDER.items) {
+        const ref = refs[item.num], snap = snaps[item.num];
+        if (ref && snap && snap.exists) {
+          const cur = snap.data().stock;
+          if (cur !== undefined && cur !== null) tx.update(ref, { stock: cur + item.qty });
+        }
+      }
+    });
+    document.getElementById('areaMain').style.display = 'none';
+    document.getElementById('areaCancelDone').style.display = 'block';
+    window.scrollTo(0,0);
+  } catch(e) {
+    showMsg(`<div class="alert alert-err">❌ キャンセル失敗：${e.message}</div>`);
+    btn.disabled = false; btn.textContent = '注文をキャンセルする';
+  }
+}
+
+init();
+</script>
+</body>
+</html>

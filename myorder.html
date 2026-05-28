@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>まごころ便 注文検索</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --green: #2d6a4f; --green-mid: #52b788; --green-light: #d8f3dc;
+  --bg: #f5f3ee; --card: #fff;
+  --text: #2c2c2c; --soft: #666; --border: #e0ddd6;
+  --danger: #d62828; --warn: #c17c00;
+}
+body { font-family: 'Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif; background: var(--bg); color: var(--text); font-size: 15px; }
+header { background: var(--green); color: #fff; padding: 14px 16px; display: flex; align-items: center; gap: 12px; }
+header h1 { font-size: 18px; }
+.back-btn { background: rgba(255,255,255,0.2); color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; text-decoration: none; }
+.container { max-width: 640px; margin: 0 auto; padding: 16px; }
+.search-card { background: var(--card); border-radius: 12px; padding: 24px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+.search-card h2 { font-size: 17px; color: var(--green); margin-bottom: 6px; }
+.search-card p { font-size: 13px; color: var(--soft); margin-bottom: 16px; }
+.search-row { display: flex; gap: 10px; }
+.search-row input { flex: 1; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 16px; background: #fafaf8; }
+.search-row input:focus { outline: none; border-color: var(--green); background: #fff; }
+.btn-search { padding: 12px 20px; background: var(--green); color: #fff; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+
+.order-card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+.order-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; gap: 8px; flex-wrap: wrap; }
+.order-month { font-size: 16px; font-weight: bold; color: var(--green); }
+.badge { display: inline-block; padding: 3px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+.badge-未確認 { background: #fff8e8; color: var(--warn); }
+.badge-確認済 { background: var(--green-light); color: var(--green); }
+.badge-キャンセル { background: #fdecea; color: var(--danger); }
+.order-info { font-size: 13px; color: var(--soft); margin-bottom: 10px; line-height: 1.8; }
+.order-items { border-top: 1px solid var(--border); padding-top: 10px; }
+.order-item { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+.order-total { display: flex; justify-content: space-between; font-size: 15px; font-weight: bold; color: var(--green); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.detail-link { display: inline-block; margin-top: 12px; padding: 10px 18px; background: var(--green); color: #fff; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: bold; }
+
+.empty-msg { text-align: center; padding: 40px 20px; color: var(--soft); }
+.alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 14px; }
+.alert-err { background: #fdecea; color: var(--danger); border: 1px solid #f5c6c6; }
+.alert-info { background: #e8f4fd; color: #0055aa; border: 1px solid #b3d4f0; }
+
+.result-header { font-size: 14px; color: var(--soft); margin-bottom: 12px; }
+</style>
+</head>
+<body>
+
+<header>
+  <a href="index.html" class="back-btn">← 戻る</a>
+  <h1>🌾 過去の注文を確認する</h1>
+</header>
+
+<div class="container">
+  <div class="search-card">
+    <h2>📱 電話番号で検索</h2>
+    <p>ご注文時に入力した電話番号を入力してください（ハイフンあり・なし両対応）</p>
+    <div class="search-row">
+      <input type="tel" id="phoneInput" placeholder="例：090-1234-5678" autocomplete="tel"
+        onkeydown="if(event.key==='Enter') searchOrders()">
+      <button class="btn-search" onclick="searchOrders()">検索</button>
+    </div>
+  </div>
+
+  <div id="resultArea"></div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({
+  apiKey: "AIzaSyCLawi5Tst4v9vW1g-lVUtypOvemoo9q2Q",
+  authDomain: "magokoro-bin.firebaseapp.com",
+  projectId: "magokoro-bin",
+  storageBucket: "magokoro-bin.firebasestorage.app",
+  messagingSenderId: "170015830182",
+  appId: "1:170015830182:web:5a1625e330caffe7d34467"
+});
+const db = firebase.firestore();
+
+async function searchOrders() {
+  const raw = document.getElementById('phoneInput').value.trim();
+  if (!raw) { document.getElementById('resultArea').innerHTML = '<div class="alert alert-err">電話番号を入力してください</div>'; return; }
+
+  const withHyphen    = raw.replace(/[^\d]/g, '').replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3');
+  const withoutHyphen = raw.replace(/[^\d]/g, '');
+  const phoneHyphen   = raw; // as-is
+
+  document.getElementById('resultArea').innerHTML = '<div class="empty-msg">🔍 検索中...</div>';
+
+  try {
+    // Search with phone (with and without hyphen)
+    const [snap1, snap2] = await Promise.all([
+      db.collection('orders').where('phone','==',raw).get(),
+      db.collection('orders').where('phone','==',withoutHyphen).get()
+    ]);
+
+    const map = {};
+    const addAll = snap => snap.forEach(d => { map[d.id] = { id: d.id, ...d.data() }; });
+    addAll(snap1); addAll(snap2);
+
+    // Also try with hyphen format if input was without
+    if (raw !== withHyphen) {
+      const snap3 = await db.collection('orders').where('phone','==',withHyphen).get();
+      addAll(snap3);
+    }
+
+    const orders = Object.values(map);
+    orders.sort((a, b) => {
+      const ta = a.submittedAt ? a.submittedAt.toMillis() : 0;
+      const tb = b.submittedAt ? b.submittedAt.toMillis() : 0;
+      return tb - ta;
+    });
+
+    if (!orders.length) {
+      document.getElementById('resultArea').innerHTML = '<div class="empty-msg">📭 この電話番号の注文は見つかりませんでした</div>';
+      return;
+    }
+
+    let html = `<div class="result-header">${orders.length}件の注文が見つかりました</div>`;
+    orders.forEach(o => {
+      const statusClass = `badge-${o.status || '未確認'}`;
+      const dt = o.submittedAt ? o.submittedAt.toDate() : null;
+      const dtStr = dt ? `${dt.getFullYear()}/${dt.getMonth()+1}/${dt.getDate()} ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}` : '';
+
+      const itemRows = (o.items || []).map(i =>
+        `<div class="order-item"><span>${i.name} × ${i.qty}</span><span>¥${((i.price||0)*(i.qty||0)).toLocaleString()}</span></div>`
+      ).join('');
+
+      html += `<div class="order-card">
+        <div class="order-header">
+          <div class="order-month">📦 ${o.month || ''}</div>
+          <span class="badge ${statusClass}">${o.status || '未確認'}</span>
+        </div>
+        <div class="order-info">
+          エリア：${o.area}　配達日：${o.delivery}<br>
+          ${dtStr ? `注文日時：${dtStr}` : ''}
+        </div>
+        <div class="order-items">
+          ${itemRows}
+          <div class="order-total"><span>合計</span><span>¥${(o.total||0).toLocaleString()}</span></div>
+        </div>
+        <a href="order.html?id=${o.id}" class="detail-link">確認・変更する →</a>
+      </div>`;
+    });
+
+    document.getElementById('resultArea').innerHTML = html;
+  } catch(e) {
+    document.getElementById('resultArea').innerHTML = `<div class="alert alert-err">検索に失敗しました：${e.message}</div>`;
+  }
+}
+</script>
+</body>
+</html>
